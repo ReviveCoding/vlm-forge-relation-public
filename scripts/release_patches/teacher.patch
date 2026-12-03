@@ -1,0 +1,95 @@
+--- a/teacher_infer.py
++++ b/teacher_infer.py
+@@ -7,6 +7,7 @@
+ import subprocess
+ import time
+
++from release_accounting import Journal
+ import numpy as np
+ from PIL import Image
+ import torch
+@@ -59,6 +60,10 @@
+             assert row["query_id"] not in complete
+             complete[row["query_id"]]=row
+     outstanding=[q for q in queries if q["query_id"] not in complete]
++    journal = Journal(a.output/"teacher_attempts.jsonl")
++    validation_run = os.getenv("G3_TEACHER_REPEAT") == "1"
++    journal.write("inventory", queries=[q["query_id"] for q in queries],
++                  already_recorded=sorted(complete), validation_run=validation_run)
+     if not outstanding:
+         print("All queries are already recorded.",flush=True)
+         return
+@@ -97,28 +102,31 @@
+                     gpu=gpu_status()
+                 if gpu["temp_c"]>=84:
+                     raise RuntimeError(f"GPU still warm after pause: {gpu}")
+-            tic=time.perf_counter()
+-            texts,imgs=[],[]
+-            for q in group:
+-                assert hashlib.sha256(q["prompt"].encode()).hexdigest()==q["prompt_sha"]
+-                message=[{"role":"user","content":[{"type":"image"},{"type":"text","text":q["prompt"]}]}]
+-                texts.append(proc.apply_chat_template(message,tokenize=False,add_generation_prompt=True))
+-                imgs.append(image_for(rows[q["image_id"]],atlas,base))
+-            inputs=proc(text=texts,images=imgs,padding=True,return_tensors="pt").to(a.device)
+-            assert bool((inputs["attention_mask"][:,-1]==1).all())
+-            logits=model(**inputs,use_cache=False,logits_to_keep=1).logits[:,-1,:].float()
+-            four=logits[:,token_ids].double().cpu()
+-            masses=(torch.logsumexp(logits[:,token_ids],-1)-torch.logsumexp(logits,-1)).exp().cpu()
+-            top=logits.argmax(-1).cpu().tolist()
+-            durations=time.perf_counter()-tic
+-            for j,q in enumerate(group):
+-                row=dict(query_id=q["query_id"],image_id=q["image_id"],code=q["code"],rgb_sha=rows[q["image_id"]]["rgb_sha"],
+-                         prompt_sha=q["prompt_sha"],letter_logits=four[j].tolist(),abcd_mass=float(masses[j]),
+-                         unrestricted_top_token=top[j],prompt_tokens=int(inputs["attention_mask"][j].sum()),
+-                         session=run_id,batch_start=begin,batch_n=len(group),batch_seconds=durations,gpu_before=gpu)
+-                fp.write(json.dumps(row,separators=(",",":"))+"\n")
+-            fp.flush()
+-            os.fsync(fp.fileno())
++            with journal.attempt("teacher_batch", queries=[q["query_id"] for q in group],
++                                 validation=[validation_run or q["query_id"].endswith("_repeat") for q in group]) as attempt:
++                tic=time.perf_counter()
++                texts,imgs=[],[]
++                for q in group:
++                    assert hashlib.sha256(q["prompt"].encode()).hexdigest()==q["prompt_sha"]
++                    message=[{"role":"user","content":[{"type":"image"},{"type":"text","text":q["prompt"]}]}]
++                    texts.append(proc.apply_chat_template(message,tokenize=False,add_generation_prompt=True))
++                    imgs.append(image_for(rows[q["image_id"]],atlas,base))
++                inputs=proc(text=texts,images=imgs,padding=True,return_tensors="pt").to(a.device)
++                assert bool((inputs["attention_mask"][:,-1]==1).all())
++                journal.write("teacher_forward_started", attempt=attempt)
++                logits=model(**inputs,use_cache=False,logits_to_keep=1).logits[:,-1,:].float()
++                four=logits[:,token_ids].double().cpu()
++                masses=(torch.logsumexp(logits[:,token_ids],-1)-torch.logsumexp(logits,-1)).exp().cpu()
++                top=logits.argmax(-1).cpu().tolist()
++                durations=time.perf_counter()-tic
++                for j,q in enumerate(group):
++                    row=dict(query_id=q["query_id"],image_id=q["image_id"],code=q["code"],rgb_sha=rows[q["image_id"]]["rgb_sha"],
++                             prompt_sha=q["prompt_sha"],letter_logits=four[j].tolist(),abcd_mass=float(masses[j]),
++                             unrestricted_top_token=top[j],prompt_tokens=int(inputs["attention_mask"][j].sum()),
++                             session=run_id,batch_start=begin,batch_n=len(group),batch_seconds=durations,gpu_before=gpu)
++                    fp.write(json.dumps(row,separators=(",",":"))+"\n")
++                fp.flush()
++                os.fsync(fp.fileno())
+             if (begin//a.batch)%8==0 or begin+len(group)==len(outstanding):
+                 print(f"{len(complete)+begin+len(group)}/{len(queries)} scored",flush=True)
+     session["wall_s"]=time.perf_counter()-start
+--- a/recheck_teacher.py
++++ b/recheck_teacher.py
+@@ -1,6 +1,7 @@
+ """Repeat three preselected original four-query batches with a freshly loaded teacher."""
+ import argparse
+ import json
++import os
+ from pathlib import Path
+ import shutil
+ import subprocess
+@@ -24,7 +25,8 @@
+     hardware={sessions[rows[q["query_id"]]["session"]]["device"] for q in d["queries"]}
+     assert len(hardware)==1
+     subprocess.run([sys.executable,str(Path(__file__).with_name("teacher_infer.py")),"--weights",str(a.weights),
+-        "--inputs",str(smaller),"--output",str(a.output/"record"),"--device",hardware.pop(),"--batch","4"],check=True)
++        "--inputs",str(smaller),"--output",str(a.output/"record"),"--device",hardware.pop(),"--batch","4"],check=True,
++                   env={**os.environ, "G3_TEACHER_REPEAT":"1"})
+     matches=[]
+     for line in (a.output/"record/teacher_logits.jsonl").read_text().splitlines():
+         r=json.loads(line);old=rows[r["query_id"]]

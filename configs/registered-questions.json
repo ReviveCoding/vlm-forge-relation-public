@@ -1,0 +1,17 @@
+{
+  "g3q:extrema:1": "Which printed category is on the tallest bar? Answer only A, B, C or D.",
+  "g3q:extrema:2": "Which printed category is on the shortest bar? Answer only A, B, C or D.",
+  "g3q:open-extrema:1": "Transcribe the printed category name of the tallest bar. Copy its text only.",
+  "g3q:open-extrema:2": "Transcribe the printed category name of the shortest bar. Copy its text only.",
+  "g3q:open-slots:1": "Transcribe the printed label at position 1 from left to right. Copy its text only.",
+  "g3q:open-slots:2": "Transcribe the printed label at position 2 from left to right. Copy its text only.",
+  "g3q:open-slots:3": "Transcribe the printed label at position 3 from left to right. Copy its text only.",
+  "g3q:open-slots:4": "Transcribe the printed label at position 4 from left to right. Copy its text only.",
+  "g3q:publisher:max": "Which category has the largest plotted value? Write only its printed name.",
+  "g3q:publisher:min": "Which category has the smallest plotted value? Write only its printed name.",
+  "g3q:retention": "Which category has the {word} plotted value? Choices: {choices}. Answer with the single capital answer letter only.",
+  "g3q:slots:1": "Read the printed category at position 1, counting from left to right or top to bottom. Answer only A, B, C or D.",
+  "g3q:slots:2": "Read the printed category at position 2, counting from left to right or top to bottom. Answer only A, B, C or D.",
+  "g3q:slots:3": "Read the printed category at position 3, counting from left to right or top to bottom. Answer only A, B, C or D.",
+  "g3q:slots:4": "Read the printed category at position 4, counting from left to right or top to bottom. Answer only A, B, C or D."
+}

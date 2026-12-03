@@ -1,0 +1,121 @@
+--- a/reproduce.py
++++ b/reproduce.py
+@@ -11,7 +11,9 @@
+ import zipfile
+ from pathlib import Path
+
+-KIT = Path(__file__).resolve().parent
++from staged_release import apply_patch, stage_e34
++
++KIT = Path(os.environ["G3_ORIGINAL_KIT"])
+ E1 = "G3_Relation_Pilot"
+ E2 = "G3_Teacher_Block"
+ E34 = "G3_E3_E4_Reproducible_Evidence"
+@@ -171,13 +173,15 @@
+         compare_rows(original/"external_screening.csv",location/"external_screening.csv")
+     env=e5env(ref,data,results)
+     if visual:
++        apply_patch(src, "ocr")
++        env["G3_OCR_EVENTS"] = str(results/"ocr_failures.jsonl")
+         for name in ("mpl_cohort.json","mpl_predictions.csv","external_predictions.csv","ocr_repair_predictions.csv",
+                      "validation/ocr_repair_predictions.csv"):
+             (results/name).unlink()
+         for script, args in (("synth",()), ("bench",("mpl",)), ("bench",("external",)),
+                              ("ocr_repair",()), ("time_reader",())):
+             run(dst,src/(script+".py"),*args,extra=env)
+-        run(dst,src/"ocr_repair.py",extra=e5env(ref,data,results/"validation","val"))
++        run(dst,src/"ocr_repair.py",extra={**e5env(ref,data,results/"validation","val"), "G3_OCR_EVENTS":str(results/"validation/ocr_failures.jsonl")})
+         ensure(read_json(obs/"mpl_cohort.json")==read_json(results/"mpl_cohort.json"),
+                "Generated Matplotlib PNG digests or labels differ")
+         for f in ("mpl_predictions.csv","external_predictions.csv","ocr_repair_predictions.csv",
+@@ -239,7 +243,12 @@
+             run_e1(target,ref)
+         elif stage in ("e2","e34"):
+             src=ref/(E2 if stage=="e2" else E34)
+-            run(src,"reproduce.py",target)
++            if stage == "e34":
++                with tempfile.TemporaryDirectory(prefix="g3-e34-") as temp:
++                    stage_e34(src, Path(temp))
++                    run(Path(temp), "reproduce.py", target)
++            else:
++                run(src,"reproduce.py",target)
+         elif stage in ("e5","e5-visual"):
+             run_e5(target,ref,data,stage=="e5-visual")
+         elif stage=="e6":
+@@ -248,8 +257,10 @@
+             copy_e6(target,ref)
+             for name in ("tie_probe_verified.json","legacy_reader.json"):
+                 (target/"results"/name).unlink()
+-            run(KIT/"runtime_assets/fonts",target/"code/tie_probe.py",extra={"G3_JOBS":"2"})
+-            run(target,"code/legacy_regression.py",data,ref/E5,extra={"G3_JOBS":"2"})
++            apply_patch(target/"code/frozen", "ocr")
++            reader_env = {"G3_JOBS":"2", "G3_OCR_EVENTS":str(target/"results/ocr_failures.jsonl")}
++            run(KIT/"runtime_assets/fonts",target/"code/tie_probe.py",extra=reader_env)
++            run(target,"code/legacy_regression.py",data,ref/E5,extra=reader_env)
+             for name in ("tie_probe_verified.json","legacy_reader.json"):
+                 ensure(read_json(target/"results"/name)==read_json(ref/E6/"results"/name),name)
+         print("PASS",stage,flush=True)
+--- a/gpu.py
++++ b/gpu.py
+@@ -12,6 +12,10 @@
+ from pathlib import Path
+
+ from reproduce import KIT, E34, E5, E6, BASE_ENV, prepare, copy_e6, digest, read_json, ensure, e5env
++
++
++from release_accounting import Journal, record_targets
++from staged_release import apply_patch
+
+ 
+ def execute(python, directory, script, *args, env=None):
+@@ -126,13 +130,18 @@
+     prior=stage/"prior"
+     shutil.copytree(ref/E34,prior)
+     (prior/"weights").symlink_to(model,target_is_directory=True)
++    apply_patch(prior, "teacher")
+     logs=stage/"teacher_e4"
+     execute(sys.executable,prior,"teacher_infer.py","--weights",model,"--inputs",prior/"evidence",
+             "--output",logs,"--device","cuda","--batch","4")
+     execute(sys.executable,prior,"recheck_teacher.py","--weights",model,"--inputs",prior/"evidence",
+             "--recorded",logs,"--output",stage/"repeat_e4")
+     execute(sys.executable,stage,ref/E5/"src/score_qwen_teacher.py",prior,stage/"teacher_e5")
+-    targets=make_student_targets(ref,logs/"teacher_logits.jsonl",stage/"teacher_e5/scored/teacher_logits.jsonl")
++    sources = [logs/"teacher_logits.jsonl", stage/"teacher_e5/scored/teacher_logits.jsonl"]
++    journal = Journal(stage/"teacher_targets.jsonl")
++    with journal.attempt("validate_targets", expected_targets=32, collections=["teacher_e4", "teacher_e5"]):
++        targets=make_student_targets(ref, *sources)
++    record_targets(journal, set(targets["order"]), sources)
+     (stage/"student_training_design.json").write_text(json.dumps(targets,indent=2))
+     return {"e4":compare_teacher(ref/E34/"evidence/teacher_logits_raw.jsonl",logs/"teacher_logits.jsonl"),
+             "e5":compare_teacher(ref/E5/"results/teacher/teacher_logits.jsonl",stage/"teacher_e5/scored/teacher_logits.jsonl")}
+@@ -147,7 +156,12 @@
+     for split,alias in (("test","public_images"),("val","public_val")):
+         (stage/alias).symlink_to(KIT/"pixels/chartqa"/split/"png",target_is_directory=True)
+     src=ref/E5/"src"
+-    execute(sys.executable,stage,src/"qwen_lora.py",ref/E34,stage)
++    student_code = stage/"student_code"
++    student_code.mkdir()
++    for name in ("qwen_lora.py", "teacher_inputs.py"):
++        shutil.copyfile(src/name, student_code/name)
++    apply_patch(student_code, "student_e5")
++    execute(sys.executable,stage,student_code/"qwen_lora.py",ref/E34,stage)
+     execute(sys.executable,stage,src/"qwen_open.py",stage,ref/E34)
+     execute(sys.executable,stage,src/"qwen_open.py",stage,ref/E34,env={"G3E5_CONFIG":"validation_inputs.json",
+             "G3E5_PUBLIC_DIR":"public_val","G3E5_OPEN_OUTPUT":"open_validation.jsonl"})
+@@ -193,6 +207,8 @@
+     (e5/"student_weights").symlink_to(model,target_is_directory=True)
+     env={"G3_E5":str(e5)}
+     if live:
++        apply_patch(run/"code/frozen", "ocr")
++        env["G3_OCR_EVENTS"] = str(out/"ocr_failures.jsonl")
+         tess=BASE_ENV["TESSDATA_PREFIX"]
+         expected=read_json(archived/"live.json")["english_model_sha"]
+         ensure(bool(tess) and (Path(tess)/"eng.traineddata").is_file(),"Set TESSDATA_PREFIX to the English model directory")
+@@ -208,6 +224,7 @@
+         return {**{k:a[k] for k in ("rows","device","model_load_s","warmup_s")},
+                 "identical_routing":sum(old[k][0]==new[k][0] for k in old),
+                 "identical_answers":sum(old[k][1]==new[k][1] for k in old)}
++    apply_patch(run/"code", "student_e6")
+     execute(cpu_python,run,"code/training_data.py")
+     execute(sys.executable,run,"code/prepare_replay.py","--chartqa-test-png",KIT/"pixels/chartqa/test/png",
+             "--weights",model,"--e5",e5)

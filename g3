@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")" && pwd -P)
+assets="${G3_ASSET_ROOT:-$root/assets}"
+export G3_ASSET_ROOT="$assets"
+case "${1:-}" in
+  preflight|study|--help|-h)
+    exec "${G3_STUDY_PYTHON:-${G3_CPU_PYTHON:-python3}}" -B "$root/scripts/study_cli.py" "$@"
+    ;;
+esac
+kit="$assets/reference_kit"
+cpu="$root/scripts/cpu-python"
+gpu="$root/scripts/gpu-python"
+default_ocr="$assets/runtime/ocr"
+ocr_prefix="${G3_OCR_PREFIX:-$default_ocr}"
+export PATH="$ocr_prefix/bin:$PATH"
+export TESSDATA_PREFIX="$kit/runtime_assets/tessdata"
+export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_THREAD_LIMIT=1
+cmd="${1:-status}"
+if (($#)); then shift; fi
+case "$cmd" in
+  verify|prepare|cpu)
+    if [[ ! -f "$kit/reproduce.py" ]]; then
+      echo "G3 reference kit missing at $kit. Set G3_ASSET_ROOT to the restored assets. Run ./g3 scorecards to verify the bundled tables." >&2
+      exit 2
+    fi
+    ;;
+esac
+case "$cmd" in
+  scorecards)
+    if (( $# )); then echo 'Usage: ./g3 scorecards' >&2; exit 2; fi
+    exec "$cpu" "$root/scripts/verify_results.py"
+    ;;
+  status)
+    exec "$cpu" "$root/scripts/status.py"
+    ;;
+  verify|prepare)
+    exec "$cpu" "$kit/reproduce.py" --work "$assets/work" "$cmd" "$@"
+    ;;
+  cpu)
+    exec "$cpu" "$root/scripts/staged_release.py" "$kit/reproduce.py" --work "$assets/work" cpu "$@"
+    ;;
+  baseline)
+    exec "$cpu" "$root/scripts/reference_v2.py" --work "$assets/work" --out "$assets/results/reference_v2" "$@"
+    ;;
+  ocr-pilot)
+    exec "$cpu" "$root/scripts/ocr_pilot.py" "$@"
+    ;;
+  binding)
+    if [[ " $* " == *" --check "* ]]; then exec "$cpu" "$root/scripts/binding_pilot.py" "$@"; fi
+    exec "$gpu" "$root/scripts/binding_pilot.py" "$@"
+    ;;
+  gpu-check)
+    "$gpu" "$root/scripts/gpu_check.py"
+    exec "$cpu" "$kit/gpu.py" weights --work "$assets/work"
+    ;;
+  gpu-smoke)
+    exec "$gpu" "$kit/tools/check_gpu_forward.py" --reference "$assets/work/reference/G3_E6" \
+      --weights "$assets/work/models/student" --chartqa-test-png "$assets/work/chartqa/test/png" "$@"
+    ;;
+  gpu)
+    if [[ $# -eq 0 ]]; then echo 'Usage: ./g3 gpu {weights|teacher|e5|e6|live} [--run NAME]' >&2; exit 2; fi
+    stage=$1
+    shift
+    if [[ "$stage" != weights ]]; then
+      exec "$gpu" "$root/scripts/staged_release.py" "$kit/gpu.py" "$stage" --work "$assets/work" --cpu-python "$cpu" "$@"
+    fi
+    exec "$gpu" "$kit/gpu.py" "$stage" --work "$assets/work" --cpu-python "$cpu" "$@"
+    ;;
+  *)
+    echo 'Unknown command. Run ./g3 --help for available commands.' >&2
+    exit 2
+    ;;
+esac

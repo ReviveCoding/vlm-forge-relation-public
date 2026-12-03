@@ -1,0 +1,48 @@
+--- a/qwen_lora.py
++++ b/qwen_lora.py
+@@ -1,4 +1,5 @@
+ """Exact final-layer cache replay for a real Qwen3-VL-2B low-rank intervention."""
++from release_accounting import Journal, record_selection
+ import argparse,hashlib,json,sys,time,os,copy
+ from pathlib import Path
+ import numpy as np
+@@ -11,6 +12,10 @@
+ root=a.run; sy=json.loads((root/'qwen_lora_design.json').read_text()); ext=json.loads((root/'qwen_input.json').read_text())['ext']
+ sys.path.insert(0,str(a.prev));from teacher_infer import gpu_status
+ path=root/'student_results';path.mkdir(exist_ok=True);cache=root/'student_state_cache';cache.mkdir(exist_ok=True)
++journal = Journal(path/"student_events.jsonl")
++journal.write("inventory", originals=sy["order"], seeds=sy["seeds"], random_draws=sy["random_draws"],
++              policies=["hard","joint","matched_uniform","all"],
++              planned_updates=len(sy["order"])*len(sy["seeds"])*(4+sy["random_draws"]))
+ if gpu_status()['free_mib']<8500:raise RuntimeError('insufficient free GPU memory for new session')
+ def guard():
+     s=gpu_status();elapsed=0
+@@ -109,14 +114,21 @@
+             elif mode.startswith('random'):use=set(np.random.default_rng([261126,66,int(mode[6:]),b,1]).choice(8,2,replace=False))
+             elif mode=='matched_uniform':use={j for j,i in enumerate(group) if i in joint}
+             else:use=set(range(8)) if mode=='all' else set()
++            tag = f"s{seed}_{mode}"
++            record_selection(journal, tag, b, group, use,
++                rng_seed=[261126,66,int(mode[6:]),b,1] if mode.startswith("random") else None,
++                student_margin=margins if mode=="joint" else None,
++                label_margin=[sy["train"][i][2] for i in group] if mode=="joint" else None)
+             for j,i in enumerate(group):
+-                y,t,_=sy['train'][i];target=np.eye(4)[y]
+-                if j in use:
+-                    sel.append(i);soft=probs(np.array(t)/4);target=.5*target+.5*soft
+-                    if mode=='matched_uniform':
+-                        q=target[y];target=np.full(4,(1-q)/3);target[y]=q
+-                opt.zero_grad(set_to_none=True);z=logits(i+'#max');loss=-(torch.tensor(target,device=device,dtype=torch.float32)*z.log_softmax(-1)).sum();loss.backward()
+-                torch.nn.utils.clip_grad_norm_(pars,1.);opt.step()
++                with journal.attempt("student_update", arm=tag, block=b, original=i):
++                    y,t,_=sy['train'][i];target=np.eye(4)[y]
++                    if j in use:
++                        sel.append(i);soft=probs(np.array(t)/4);target=.5*target+.5*soft
++                        journal.write("teacher_cache_used", arm=tag, original=i)
++                        if mode=='matched_uniform':
++                            q=target[y];target=np.full(4,(1-q)/3);target[y]=q
++                    opt.zero_grad(set_to_none=True);z=logits(i+'#max');loss=-(torch.tensor(target,device=device,dtype=torch.float32)*z.log_softmax(-1)).sum();loss.backward()
++                    torch.nn.utils.clip_grad_norm_(pars,1.);opt.step()
+         if mode=='joint':joint=set(sel)
+         result={}
+         with torch.no_grad():

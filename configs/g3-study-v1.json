@@ -1,0 +1,104 @@
+{
+  "design_sha256": "00c837fa68071de4506bea46f2eaa2a9044272e3d2890e27c684e20c1311f254",
+  "seed": 20261127,
+  "publisher": {
+    "language": "en",
+    "bars": 4,
+    "positive": true,
+    "unique_extrema": true,
+    "common_scale": true,
+    "standalone": true,
+    "exposed": 43,
+    "prospective": 57,
+    "target": 100,
+    "min_series": 10
+  },
+  "ocr": {
+    "padding": [
+      0.25,
+      0.5
+    ],
+    "asymmetric_cap": 1,
+    "confidence": 85,
+    "min_alnum": 2,
+    "psm": [
+      7,
+      6
+    ]
+  },
+  "routing": {
+    "cap_fraction": 0.05,
+    "min_flags": 5,
+    "min_signal_series": 3,
+    "actions": [
+      "keep",
+      "max",
+      "min",
+      "both"
+    ]
+  },
+  "binding": {
+    "train_originals": 32,
+    "updates": 32,
+    "seeds": [
+      17,
+      37
+    ],
+    "rank": 4,
+    "modules": [
+      "q_proj",
+      "v_proj"
+    ],
+    "layer": "last_language_layer",
+    "checkpoints": [
+      8,
+      16,
+      24,
+      32
+    ],
+    "selected_checkpoint": 32,
+    "retention_questions": 118,
+    "teacher_calls": 0
+  },
+  "teacher": {
+    "block": 8,
+    "select": 2,
+    "total": 32,
+    "temperature": 4,
+    "utility_requires_paired_gain": true
+  },
+  "statistics": {
+    "alpha": 0.05,
+    "bootstrap": 2000,
+    "scenario_delta": 0.02,
+    "scenario_discordance": 0.1,
+    "power": 0.8,
+    "warm_repetitions": 5,
+    "median_gain": 0.05,
+    "p95_tolerance": 0.05
+  },
+  "historical_receipt": {
+    "charts": 43,
+    "questions": 86,
+    "series": 18,
+    "flagged": 5,
+    "flagged_series": 3,
+    "initial": [
+      59,
+      24
+    ],
+    "font": [
+      66,
+      28
+    ],
+    "question_changes": [
+      9,
+      2
+    ],
+    "chart_changes": [
+      6,
+      2
+    ],
+    "model_calls": 0
+  }
+}

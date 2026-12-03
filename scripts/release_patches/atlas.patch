@@ -1,0 +1,49 @@
+--- a/design.py
++++ b/design.py
+@@ -2,6 +2,7 @@
+ import itertools
+ import csv
+ from common import BASE, OUT, SPEC, bars, digest, model_input, np, write_json
++from release_accounting import training_donors
+ from PIL import Image
+ import json
+
+@@ -32,9 +33,15 @@
+         tiles, index = f["tiles"], f["tile_map"]
+     atlas = np.full((23*328,352,3),255,"u1")
+     seen = set()
+-    for j,r in enumerate(rows):
++    with (BASE/"results/parent_assignments.csv").open(newline="") as f:
++        roles = {r["id"]: r["role"] for r in csv.DictReader(f)}
++    base_source = None
++    slot_sources = []
++    for j,r in training_donors(rows, roles):
+         im = tiles[index[j]].transpose(0,2,1,3,4).reshape(384,384,3)
+-        if j == 0:
++        first = base_source is None
++        if first:
++            base_source = r["id"]
+             base = im[:352,:352].copy()
+             base[:328] = 255
+         for i,v in enumerate(r["values"]):
+@@ -43,7 +50,7 @@
+             col = im[:328,88*i:88*(i+1)]
+             ink = np.ptp(col,axis=2)>20
+             yy,xx = np.where(ink)
+-            if j==0 and i==0:
++            if first and i==0:
+                 first_left = int(xx.min())
+                 assert yy.max()==317
+             col = np.roll(col,(317-int(yy.max()),first_left-int(xx.min())),axis=(0,1))
+@@ -53,7 +60,10 @@
+             tint=(np.ptp(col,axis=2)>20)
+             slot[tint] = (0,0,128)
+             seen.add((i,v))
+-    assert len(seen) == 92
++            slot_sources.append(dict(slot=i, value=v, source=r["id"], role=roles[r["id"]]))
++    if len(seen) != 92:
++        raise ValueError("Training sources do not cover all 92 atlas slots")
++    write_json(OUT/"atlas_lineage.json", dict(base_source=base_source, slots=slot_sources))
+     for name, img in (("atlas.png",atlas),("base.png",base)):
+         Image.fromarray(img).save(OUT/name, optimize=True)
+     cache = json.loads((BASE/"evidence/teacher_cache.json").read_text())

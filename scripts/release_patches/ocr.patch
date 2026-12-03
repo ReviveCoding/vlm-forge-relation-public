@@ -1,0 +1,40 @@
+--- a/reader.py
++++ b/reader.py
+@@ -1,4 +1,5 @@
+ from core import *
++from release_accounting import record_ocr_error
+ from scipy import ndimage as ndi
+ from PIL import ImageOps
+ from itertools import combinations,permutations
+@@ -85,9 +86,9 @@
+     try:
+         proc=subprocess.run(cmd,input=buf.getvalue(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=12,check=True,env=env)
+         result=' '.join(proc.stdout.decode('utf-8',errors='replace').split())
+-    except (subprocess.TimeoutExpired,subprocess.CalledProcessError):
+-        print('OCR failed, abstain',k[0][:12],flush=True)
+-        result=''
++    except (subprocess.TimeoutExpired,subprocess.CalledProcessError) as error:
++        record_ocr_error(error, k[0], "read_name", 0)
++        return ''
+     OCR[k]=result;return result
+ def names(im,boxes,ori,abcd):return [read_name(c,abcd) for c in label_crops(im,boxes,ori)]
+ def assisted(tokens,keys):
+--- a/ocr_repair.py
++++ b/ocr_repair.py
+@@ -1,4 +1,5 @@
+ from core import *
++from release_accounting import record_ocr_error
+ from reader import regions,geometry,label_crops,read_name,ImageOps
+ from PIL import Image
+ import subprocess,io
+@@ -23,7 +24,9 @@
+     cl=ImageOps.expand(cl,border=9,fill=255);b=io.BytesIO();cl.save(b,format='PNG')
+     try:
+         proc=subprocess.run(['tesseract','stdin','stdout','--psm','6','-l','eng','tsv'],input=b.getvalue(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=12,env={**os.environ,'OMP_THREAD_LIMIT':'1'})
+-    except (subprocess.TimeoutExpired,subprocess.CalledProcessError):return '',-100.
++    except (subprocess.TimeoutExpired,subprocess.CalledProcessError) as error:
++        record_ocr_error(error, hashlib.sha256(c.tobytes()).hexdigest(), 'scan', deg)
++        return '',-100.
+     words=[r for r in csv.DictReader(io.StringIO(proc.stdout.decode('utf-8','replace')),delimiter='\t') if r.get('level')=='5' and r.get('text','').strip()]
+     if not words:return '',-100.
+     text=' '.join(q['text'].strip() for q in words);tokens=[q['text'].strip() for q in words]

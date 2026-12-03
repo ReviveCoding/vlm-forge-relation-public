@@ -1,0 +1,115 @@
+{
+  "reference": "G3 ChartQA unit-aware positive four-bar cohort v2",
+  "archived_97": {
+    "charts": 97,
+    "questions": 194,
+    "correct": {
+      "ocr": 171,
+      "hybrid": 185,
+      "qwen": 191
+    },
+    "both_correct": {
+      "ocr": 83,
+      "hybrid": 91,
+      "qwen": 94
+    },
+    "calls": 14,
+    "charts_with_calls": 8
+  },
+  "corrected_96": {
+    "charts": 96,
+    "questions": 192,
+    "correct": {
+      "ocr": 172,
+      "hybrid": 186,
+      "qwen": 187
+    },
+    "both_correct": {
+      "ocr": 84,
+      "hybrid": 92,
+      "qwen": 92
+    },
+    "calls": 14,
+    "charts_with_calls": 8
+  },
+  "by_existing_split": {
+    "test": {
+      "charts": 59,
+      "questions": 118,
+      "correct": {
+        "ocr": 104,
+        "hybrid": 116,
+        "qwen": 114
+      },
+      "both_correct": {
+        "ocr": 51,
+        "hybrid": 58,
+        "qwen": 56
+      },
+      "calls": 12,
+      "charts_with_calls": 7
+    },
+    "validation": {
+      "charts": 37,
+      "questions": 74,
+      "correct": {
+        "ocr": 68,
+        "hybrid": 70,
+        "qwen": 73
+      },
+      "both_correct": {
+        "ocr": 33,
+        "hybrid": 34,
+        "qwen": 36
+      },
+      "calls": 2,
+      "charts_with_calls": 1
+    }
+  },
+  "unresolved_questions": 6,
+  "unresolved_charts": 4,
+  "unresolved_with_correct_bar_and_correct_archived_qwen": 6,
+  "retention": {
+    "fits_including_native": 21,
+    "previous": [
+      117,
+      120
+    ],
+    "corrected": [
+      113,
+      118
+    ]
+  },
+  "cohort_corrections": {
+    "records_with_reference_or_eligibility_changes": 2,
+    "charts_excluded_by_eligibility": 1
+  },
+  "publisher_43": {
+    "initial": {
+      "registered_questions": 86,
+      "registered_charts": 43,
+      "questions": 59,
+      "charts": 24
+    },
+    "publisher-font": {
+      "registered_questions": 86,
+      "registered_charts": 43,
+      "questions": 66,
+      "charts": 28
+    },
+    "question_transitions": {
+      "repaired": 9,
+      "regressed": 2
+    },
+    "chart_transitions": {
+      "repaired": 6,
+      "regressed": 2
+    }
+  },
+  "constrained_fonts": {
+    "charts": 144,
+    "fonts": 6,
+    "independent_both": 131,
+    "assigned_both": 144
+  }
+}

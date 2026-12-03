@@ -1,0 +1,29 @@
+--- a/gpu.py
++++ b/gpu.py
+@@ -15,6 +15,7 @@
+ 
+ 
+ from release_accounting import Journal, record_targets
++from study.teacher import legacy_handoff
+ from staged_release import apply_patch
+ 
+ 
+@@ -270,8 +271,10 @@
+     design=None
+     if a.teacher_run:
+         prior=work/"gpu_runs"/a.teacher_run
++        verified=legacy_handoff(ref,prior)
+         design=make_student_targets(ref,prior/"teacher_e4/teacher_logits.jsonl",
+                                     prior/"teacher_e5/scored/teacher_logits.jsonl")
++        ensure(set(verified["targets"])==set(design["order"]),"Unexpected learner targets")
+     score_python=analysis_python(a.cpu_python) if a.stage!="teacher" else None
+     model=weights(ref,models,"teacher" if a.stage=="teacher" else "student",a.fetch)
+     dest=work/"gpu_runs"/a.run
+@@ -283,6 +286,7 @@
+     else:
+         report=fresh_e6(ref,dest,model,score_python,a.stage=="live",design)
+     (dest/"reproduction_comparison.json").write_text(json.dumps(report,indent=2))
++    if a.stage=="teacher":legacy_handoff(ref,dest,create=True)
+     print("Wrote",dest/"reproduction_comparison.json")
+ 
+ 

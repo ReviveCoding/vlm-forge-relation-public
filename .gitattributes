@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Unified diffs retain significant blank context lines.
+scripts/release_patches/*.patch -whitespace

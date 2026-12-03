@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+exec "${G3_GPU_PYTHON:-python3}" "$@"
