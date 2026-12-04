@@ -70,3 +70,27 @@ class AccountingTests(unittest.TestCase):
             record_targets(journal, {"parent"}, [source])
             events = [json.loads(s) for s in journal.path.read_text().splitlines()]
             self.assertEqual([e["disposition"] for e in events], ["training_target","repeat_check","unused_for_training"])
+
+    def test_rebuilding_response_summary_is_atomic_and_idempotent(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            journal = Journal(root / "teacher_targets.jsonl")
+            journal.write("inventory", queries=["q"])
+            sources = []
+            for name in ("e4", "e5"):
+                source = root / name / "rows.jsonl"
+                source.parent.mkdir()
+                source.write_text(json.dumps(dict(image_id="i", query_id="q", code=0))+"\n")
+                sources.append(source)
+            with patch("os.fsync", wraps=__import__("os").fsync) as fsync:
+                record_targets(journal, {"i"}, sources)
+                self.assertLessEqual(fsync.call_count, 2)
+            original = journal.path.read_bytes()
+            record_targets(journal, {"i"}, sources)
+            self.assertEqual(journal.path.read_bytes(), original)
+            self.assertEqual(summarize_journal(journal.path)["response_dispositions"], {"training_target": 2})
+            sources[-1].write_text("{")
+            with self.assertRaises(ValueError):
+                record_targets(journal, {"i"}, sources)
+            self.assertEqual(journal.path.read_bytes(), original)

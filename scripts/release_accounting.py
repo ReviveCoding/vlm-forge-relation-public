@@ -1,9 +1,10 @@
 """Diagnostics for newly staged experiments. Never include image pixels, logits or prompts."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from collections import Counter, defaultdict
 import json
 import os
 from pathlib import Path
+import tempfile
 import time
 import uuid
 
@@ -15,6 +16,20 @@ def training_donors(rows, roles):
     for index, row in enumerate(rows):
         if roles[row["id"]] in ("student_train", "retention_train"):
             yield index, row
+
+
+@contextmanager
+def _target_lock(path):
+    # Keep a stable lock inode when replacing the data file.
+    with path.with_suffix(path.suffix + ".lock").open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
 
 
 class Journal:
@@ -30,7 +45,8 @@ class Journal:
             self.buffer.append(row)
 
     def append(self, rows):
-        with self.path.open("a", encoding="utf-8") as out:
+        lock = _target_lock(self.path) if self.path.name == "teacher_targets.jsonl" else nullcontext()
+        with lock, self.path.open("a", encoding="utf-8") as out:
             for row in rows:
                 out.write(json.dumps(row, allow_nan=False, separators=(",", ":")) + "\n")
             out.flush()
@@ -73,19 +89,51 @@ def record_selection(journal, arm, block, originals, chosen, *, rng_seed=None, *
                   inclusion_probability=probability, rng_seed=rng_seed, **inputs)
 
 
-def record_targets(journal, originals, sources):
-    """Called after the kit validates the identity-codebook training-target join."""
+def _target_responses(originals, sources):
     for source in sources:
-        for line in source.read_text().splitlines():
-            row = json.loads(line)
-            if row["query_id"].endswith("_repeat"):
-                disposition = "repeat_check"
-            elif row["code"] == 0 and row["image_id"] in originals:
-                disposition = "training_target"
-            else:
-                disposition = "unused_for_training"
-            journal.write("response", query=row["query_id"], original=row["image_id"],
-                          collection=source.parent.name, disposition=disposition)
+        with source.open(encoding="utf-8") as source_file:
+            for line in source_file:
+                row = json.loads(line)
+                if row["query_id"].endswith("_repeat"):
+                    disposition = "repeat_check"
+                elif row["code"] == 0 and row["image_id"] in originals:
+                    disposition = "training_target"
+                else:
+                    disposition = "unused_for_training"
+                yield dict(event="response", query=row["query_id"], original=row["image_id"],
+                           collection=source.parent.name, disposition=disposition)
+
+
+def record_targets(journal, originals, sources):
+    """Rebuild derived responses after the kit validates the training-target join."""
+    path = journal.path
+    with _target_lock(path):
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                             delete=False) as output:
+                tmp = Path(output.name)
+                if path.exists():
+                    with path.open(encoding="utf-8") as previous:
+                        for line in previous:
+                            if not line.endswith("\n"):
+                                raise ValueError("Incomplete target journal entry")
+                            if json.loads(line)["event"] != "response":
+                                output.write(line)
+                for row in _target_responses(originals, sources):
+                    output.write(json.dumps(row, allow_nan=False, separators=(",", ":")) + "\n")
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(tmp, path)
+            if os.name == "posix":
+                directory = os.open(path.parent, os.O_RDONLY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
 
 
 def record_ocr_error(error, crop_sha, reader, angle):
