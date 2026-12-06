@@ -141,12 +141,16 @@ class BindingTests(unittest.TestCase):
 
 class RepositoryTests(unittest.TestCase):
     def test_restored_assets_ignored(self):
-        for name in ("work/chartqa/test/png/example.png", "work/models/teacher/model.safetensors",
-                     "reference_kit/evidence/example.zip", "runtime/ocr/bin/tesseract", ".venv-cpu/bin/python"):
-            result = subprocess.run(["git", "check-ignore", "--no-index", "-q", name], cwd=ROOT)
-            self.assertEqual(result.returncode, 0, name)
-        self.assertEqual(subprocess.run(["git", "check-ignore", "--no-index", "-q",
-                                        "results/reference_v2/summary.json"], cwd=ROOT).returncode, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "--quiet"], cwd=repo, check=True)
+            (repo / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
+            cmd = ["git", "-c", f"core.excludesFile={os.devnull}", "check-ignore", "--no-index", "-q"]
+            for name in ("work/chartqa/test/png/example.png", "work/models/teacher/model.safetensors",
+                         "reference_kit/evidence/example.zip", "runtime/ocr/bin/tesseract", ".venv-cpu/bin/python"):
+                self.assertEqual(subprocess.run([*cmd, name], cwd=repo).returncode, 0, name)
+            summary = "results/reference_v2/summary.json"
+            self.assertEqual(subprocess.run([*cmd, summary], cwd=repo).returncode, 1, summary)
 
     def test_index_matches_reference_units(self):
         index = (ROOT / "RESULTS_INDEX.md").read_text()
