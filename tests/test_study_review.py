@@ -143,7 +143,8 @@ class ReaderAndRouting(TestCase):
                 for a in [*arms, *alternatives]
             ]
             return dict(
-                registry=[dict(id=id_, group=group, parent=id_, role=role, image_sha=id_, views=[0])],
+                registry=[dict(id=id_, group=group, parent=id_, role=role, image_sha=id_,
+                               pixel_sha="rgb-" + id_, original_sha="file-" + id_, views=[0])],
                 arms=arms,
                 observations=qs,
             )
@@ -171,6 +172,24 @@ class ReaderAndRouting(TestCase):
         self.assertTrue(score(costs)["advance"])
         self.assertFalse(score(dict(costs, fixed=measured("fixed", 0.5)))["advance"])
         self.assertFalse(score({})["advance"])
+        source = held["registry"][0]
+        for alias in (
+            dict(image_sha="a"),
+            dict(pixel_sha="rgb-a"),
+            dict(original_sha="file-a"),
+            dict(initial_image_sha="file-a"),
+            dict(initial_pixel_sha="rgb-a"),
+            dict(siblings=["a"]),
+            dict(family_ids=["old"]),
+        ):
+            with self.subTest(alias=alias):
+                held["registry"][0] = dict(source, **alias)
+                result = score(costs)
+                self.assertFalse(result["advance"])
+                self.assertIn("evaluation source overlap", result["hold_reasons"])
+        held["registry"][0] = dict(source, pixel_sha=None)
+        self.assertFalse(score(costs)["advance"])
+        held["registry"][0] = source
         held["registry"][0]["group"] = "old"
         with self.assertRaisesRegex(ValueError, "overlap"):
             score(costs)
@@ -427,7 +446,8 @@ class FinalGate(TestCase):
 class IntegratedComparisons(TestCase):
     def test_reader_job_uses_its_own_observations_and_durations(self):
         def cohort(i, role):
-            return [dict(id=i, parent=i, group=i, role=role, views=[0], image_sha=i, readable=True)]
+            return [dict(id=i, parent=i, group=i, role=role, views=[0], image_sha=i,
+                         pixel_sha="rgb-" + i, original_sha="file-" + i, readable=True)]
 
         def key(i):
             return [dict(id=i, task=t, view=0, image_sha=i, answer="A") for t in core.TASKS]
