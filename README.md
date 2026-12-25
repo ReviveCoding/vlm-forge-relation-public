@@ -36,3 +36,5 @@ PYTHONPATH=scripts:tests python -B -m unittest discover -s tests
 - `results/reference_v2/` contains outcome-level records. Images, model weights, free-text outputs and unopened evaluation material stay with their respective data holders.
 
 For running the research pipeline with locally restored assets, see the [runtime and data requirements](REPRODUCTION.md). The scorecards describe historical measured cohorts. The registered prospective publisher and independent-family studies have separate admission and evaluation criteria.
+
+[Technical report](TECHNICAL_REPORT.md)
