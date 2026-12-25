@@ -1,0 +1,193 @@
+% Build with pdfLaTeX. All tables and references are embedded.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\usepackage{courier,geometry,booktabs,tabularx,xcolor,graphicx,hyperref}
+\geometry{top=1.08in,bottom=1.02in,left=1.04in,right=1.04in,headheight=16pt,headsep=23pt,footskip=34pt}
+\definecolor{Ink}{HTML}{162F46}
+\definecolor{Teal}{HTML}{006E68}
+\definecolor{Mist}{HTML}{EDF5F3}
+\definecolor{Muted}{HTML}{455D6A}
+\hypersetup{pdftitle={When to call a vision model for chart labels},pdfauthor={Jinwoo Bae},colorlinks=true,urlcolor=Teal,linkcolor=Teal,pdfdisplaydoctitle=true}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.28}
+\setlength{\tabcolsep}{4.5pt}
+\raggedbottom
+\setlength{\emergencystretch}{3em}
+\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
+\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+\newcommand{\mathline}[1]{\par\begingroup
+\setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
+\colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
+\newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\makeatletter
+\def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize vlm-forge-relation-public}}
+\def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
+\let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{research}
+\begin{document}
+\color{Ink}
+\linespread{1.075}\selectfont
+
+
+\pdfbookmark[0]{When to call a vision model for chart labels}{opening}
+
+\kicker{01\quad RESEARCH QUESTION}
+
+{\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries When to call a vision model for chart labels\par}
+
+{\small\sffamily Jinwoo Bae\quad\textcolor{Muted}{25 December 2026}\par}
+
+\textcolor{Teal}{\rule{\linewidth}{.9pt}}
+
+A chart reader can locate the tallest bar and still return the wrong category. The study scores the maximum and minimum questions separately and then requires both to be correct on the same chart. A hybrid reader calls the vision-language model only when OCR returns a blank.
+
+\sub{Main finding}
+
+Blank-only routing costs 14 calls for 14 additional correct answers over OCR. Going from the hybrid to the direct policy costs 178 more calls for one additional answer in aggregate. On the both-correct endpoint there is no aggregate gain from the second step.
+
+\sub{Unit-aware cohort}
+
+The corrected ChartQA cohort contains 96 positive four-bar charts. The earlier cohort of 97 overlaps this set. The correction removes a signed-value chart and accounts for physical units in the annotations. Compare methods within the corrected cohort. Subtracting results between cohorts would mix reader performance with annotation changes.
+
+\medskip
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.36\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.4\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.24\dimexpr\linewidth-18pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Comparison & \bfseries\color{Teal} Endpoint & \bfseries\color{Teal} Study scope \\
+\midrule
+OCR, hybrid and direct policies & Correct answers per model-call budget & 96 charts \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/vlm-forge-relation-public/tree/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8}{\texttt{a8dc8c73cb9c}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
+\normalsize
+
+\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+\begingroup 
+
+\sub{Reader comparison}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.35\dimexpr\linewidth-27pt\relax}>{\raggedright\arraybackslash}p{0.22\dimexpr\linewidth-27pt\relax}>{\raggedright\arraybackslash}p{0.21\dimexpr\linewidth-27pt\relax}>{\raggedright\arraybackslash}p{0.22\dimexpr\linewidth-27pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Reader & \bfseries\color{Teal} Correct answers & \bfseries\color{Teal} Both correct & \bfseries\color{Teal} Model calls \\
+\midrule
+OCR & 172/192 & 84/96 & 0 \\
+Blank-only routing & 186/192 & 92/96 & 14 \\
+Direct model & 187/192 & 92/96 & 192 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+The hybrid recovered 14 answers on eight charts while using 7.29\% of the direct call count. The six remaining hybrid errors all had the correct bar position and a correct archived direct-model answer. Those errors are invisible to a blank-only rule. Equal totals of fully correct charts do not imply identical per-chart outcomes or equal runtime.
+
+\sub{Typography and assignment}
+
+On 43 previously examined publisher charts, matching the rendered font repaired nine answers and lost two, moving from 59 to 66 correct out of 86. In a controlled test, each of four known characters appeared exactly once. Enforcing a one-to-one assignment increased fully correct charts from 131 to 144 across six fonts and 24 permutations per font. All 13 gains came from one font. Duplicate or unknown labels violate the assignment assumption.
+
+\sub{Numerical check}
+
+\mathline{192-14=178,\qquad187-186=1}
+
+The additional model calls under the direct reader yield one more correct answer on net. Evaluating complete charts instead gives a tie. The two objectives therefore price the last 178 calls differently.
+
+\endgroup
+
+\chaptertitle{03\quad ANALYSIS}{When a model call pays for an extra chart answer}
+
+Assign a unit value to each correct answer and cost $c\ge0$ per model call. Ignore fixed costs common to all methods. For decisions based on complete charts, replace the answer count by the number of charts with both responses correct.
+
+\sub{Proposition}
+
+Among the three recorded policies, the hybrid maximizes answer value for prices between $1/178$ and one, inclusive.
+
+\mathline{V_O=172,\qquad V_H=186-14c,\qquad V_D=187-192c .}
+
+\textbf{Derivation.} Subtract the OCR value from the hybrid value to obtain $14(1-c)$. Subtract the direct value from the hybrid value to obtain $178c-1$. Both differences must be nonnegative. For complete charts the hybrid dominates direct at any strictly positive price and ties OCR at $8/14$.
+
+\sub{Sensitivity to assumptions}
+
+\par\begingroup\sffamily\small\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.32\dimexpr\linewidth-18pt\relax}>{\raggedright\arraybackslash}p{0.34\dimexpr\linewidth-18pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Price per call & \bfseries\color{Teal} Hybrid minus OCR & \bfseries\color{Teal} Hybrid minus direct \\
+\midrule
+0 & 14 & \ensuremath{-}1 \\
+0.005 & 13.93 & \ensuremath{-}0.11 \\
+0.01 & 13.86 & 0.78 \\
+0.1 & 12.6 & 16.8 \\
+0.5 & 7 & 88 \\
+1 & 0 & 177 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+These prices are in correct-answer equivalents. They do not measure time, token lengths or batch overhead. A different policy that recognized nonblank transcription errors could improve the frontier, but selecting it on these six errors would consume the panel.
+
+\chaptertitle{04\quad VERIFICATION}{Recovering the paired information}
+
+\kicker{Audit unit\quad four-bar chart}
+
+Match maximum and minimum labels to the physical axes, then recover calls from the routing log. Check whether the direct reader is correct on each remaining hybrid miss. Evaluate any proposed nonblank trigger on new charts and preserve both correctness indicators during resampling.
+
+\sub{Statistical considerations}
+
+For two binary outcomes measured on the same eligible units, let $g$ count changes from failure to success and $l$ changes from success to failure. Define $D_i$ as candidate success minus reference success. Under independent pairs the sample mean and its estimated variance are
+
+\mathline{\bar D=\frac{g-l}{n},\qquad \widehat{\operatorname{Var}}(\bar D)=\frac{g+l-n\bar D^2}{n(n-1)}\quad(n>1).}
+
+Each discordance contributes one squared difference and each agreement contributes zero. Centering these squares and dividing by the sample degrees of freedom gives the variance formula. Marginal success totals recover the numerator of the mean, but generally leave $g+l$ unknown.
+
+Retain tied failures in the denominator. When records share an underlying source, sum paired changes within that source before assessing uncertainty. An exact sign comparison assumes independent orientations under its null. A test on a selected subset answers a narrower question than a comparison across all scheduled cases.
+
+\sub{Replay}
+
+Run {\small\texttt{./\allowbreak{}g3 scorecards}}. Group by cohort and chart ID before requiring both answers. Verify calls and paired changes from the archived rows. The four-choice retention panel is a separate evaluation. Its 20 repeated fits cannot be counted as independent chart samples.
+
+\chaptertitle{05\quad SOURCES}{Evidence and references}
+
+\sub{vlm-forge-relation-public}
+
+{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+
+\begingroup\small\raggedright
+
+\entry{R1}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/README.md}{Project documentation}}
+
+\entry{R2}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/RESULTS_INDEX.md}{RESULTS\_\allowbreak{}INDEX.md}}
+
+\entry{R3}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/results/reference_v2/summary.json}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}summary.json}}
+
+\entry{R4}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/results/reference_v2/chartqa_scores.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}chartqa\_\allowbreak{}scores.csv}}
+
+\entry{R5}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/results/reference_v2/font_permutations.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}font\_\allowbreak{}permutations.csv}}
+
+\endgroup
+
+\sub{Methods and data}
+
+ChartQA [M1] provides the chart setting. A rejection decision [M2] trades the cost of a model call against retained errors. Selective prediction [M3] motivates reporting the number routed along with the resulting answer accuracy.
+
+\begingroup\small\raggedright
+
+\entry{M1}{\href{https://arxiv.org/abs/2203.10244}{Ahmed Masry et al. (2022). ChartQA: A Benchmark for Question Answering about Charts with Visual and Logical Reasoning. arXiv 2203.10244.}}
+
+\entry{M2}{\href{https://doi.org/10.1109/TIT.1970.1054406}{C. K. Chow (1970). On optimum recognition error and reject tradeoff. IEEE Transactions on Information Theory. 10.1109/TIT.1970.1054406}}
+
+\entry{M3}{\href{https://arxiv.org/abs/1705.08500}{Yonatan Geifman, Ran El-Yaniv (2017). Selective Classification for Deep Neural Networks. arXiv 1705.08500.}}
+
+\entry{M4}{\href{https://doi.org/10.1007/BF02295996}{Q. McNemar (1947). Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages. Psychometrika. 10.1007/BF02295996}}
+
+\endgroup
+
+\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+{\small\sffamily\href{https://github.com/ReviveCoding/vlm-forge-relation-public}{ReviveCoding / vlm-forge-relation-public}\par}
+
+\end{document}

@@ -37,4 +37,6 @@ PYTHONPATH=scripts:tests python -B -m unittest discover -s tests
 
 For running the research pipeline with locally restored assets, see the [runtime and data requirements](REPRODUCTION.md). The scorecards describe historical measured cohorts. The registered prospective publisher and independent-family studies have separate admission and evaluation criteria.
 
-[Technical report](TECHNICAL_REPORT.md)
+## Technical report
+
+[PDF](TECHNICAL_REPORT.pdf) · [LaTeX source](TECHNICAL_REPORT.tex) · [Short report](TECHNICAL_REPORT.md)
