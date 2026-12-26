@@ -16,27 +16,33 @@
 \setlength{\tabcolsep}{4.5pt}
 \raggedbottom
 \setlength{\emergencystretch}{3em}
-\newcommand{\sub}[1]{\par\medskip{\large\bfseries\sffamily\color{Ink}#1\par}\nobreak}
+\newcommand{\sub}[1]{\subsection{#1}}
 \newcommand{\kicker}[1]{{\sffamily\bfseries\small\color{Teal}#1\par}\nobreak}
-\newcommand{\chaptertitle}[2]{\newpage\pdfbookmark[0]{#2}{part\thepage}\kicker{#1}\vspace{1pt}{\raggedright\color{Ink}\sffamily\fontsize{21}{24}\selectfont\bfseries #2\par}\vspace{5pt}}
+
 \newcommand{\mathline}[1]{\par\begingroup
 \setlength{\fboxsep}{9pt}\sbox0{$\displaystyle #1$}
 \colorbox{Mist}{\makebox[\dimexpr\linewidth-2\fboxsep\relax][c]{\color{Ink}\ifdim\wd0>.92\linewidth\resizebox{.92\linewidth}{!}{\usebox0}\else\usebox0\fi}}\par\endgroup}
 \newcommand{\entry}[2]{\par\noindent\hangindent=2.7em\hangafter=1\makebox[2.7em][l]{\textsf{\bfseries\color{Muted}#1}}#2\par}
+\setcounter{secnumdepth}{1}
+\clubpenalty=7000\widowpenalty=7000\displaywidowpenalty=7000
 \makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-2.6ex plus -.6ex minus -.1ex}{.7ex}{\raggedright\color{Ink}\LARGE\sffamily\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-1.6ex plus -.2ex}{.2ex}{\raggedright\color{Teal}\large\sffamily\bfseries}}
 \def\ps@research{\def\@oddhead{\hbox to\textwidth{\color{Teal}\rule{15pt}{3pt}\hspace{7pt}\small\sffamily\bfseries RESEARCH\hfill\color{Muted}\footnotesize vlm-forge-relation-public}}
 \def\@oddfoot{\hbox to\textwidth{\sffamily\footnotesize\color{Muted}Jinwoo Bae\hfill Technical report\quad\textcolor{Teal}{\bfseries\thepage}}}
 \let\@evenhead\@oddhead\let\@evenfoot\@oddfoot}
 \makeatother
 \pagestyle{research}
 \begin{document}
+
+
 \color{Ink}
 \linespread{1.075}\selectfont
 
 
 \pdfbookmark[0]{When to call a vision model for chart labels}{opening}
 
-\kicker{01\quad RESEARCH QUESTION}
+\kicker{RESEARCH QUESTION}
 
 {\raggedright\fontsize{25}{28}\selectfont\sffamily\bfseries When to call a vision model for chart labels\par}
 
@@ -44,13 +50,13 @@
 
 \textcolor{Teal}{\rule{\linewidth}{.9pt}}
 
-A chart reader can locate the tallest bar and still return the wrong category. The study scores the maximum and minimum questions separately and then requires both to be correct on the same chart. A hybrid reader calls the vision-language model only when OCR returns a blank.
+A reader that defers a blank answer to a vision model spends most of its budget on a particular kind of failure. A confidently misread label never reaches the second reader. This study measures the cost of that selection rule on ChartQA and asks which substitutions transfer across development and evaluation groups.
 
-\sub{Main finding}
+\textsf{\bfseries\color{Teal}Principal finding.}\enspace
 
 Blank-only routing costs 14 calls for 14 additional correct answers over OCR. Going from the hybrid to the direct policy costs 178 more calls for one additional answer in aggregate. On the both-correct endpoint there is no aggregate gain from the second step.
 
-\sub{Unit-aware cohort}
+\section{Unit-aware cohort}
 
 The corrected ChartQA cohort contains 96 positive four-bar charts. The earlier cohort of 97 overlaps this set. The correction removes a signed-value chart and accounts for physical units in the annotations. Compare methods within the corrected cohort. Subtracting results between cohorts would mix reader performance with annotation changes.
 
@@ -65,11 +71,41 @@ OCR, hybrid and direct policies & Correct answers per model-call budget & 96 cha
 \bottomrule
 \end{tabular}\par\endgroup
 
-\vfill{\small\sffamily\color{Muted}Source revision\quad\href{https://github.com/ReviveCoding/vlm-forge-relation-public/tree/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8}{\texttt{a8dc8c73cb9c}}\hfill Recorded evidence \enspace 2\quad Analysis \enspace 3\quad Audit \enspace 4\par}
+
 
 \normalsize
 
-\chaptertitle{02\quad EVIDENCE}{Experimental record}
+
+
+\section{Which model calls can recover an answer?}
+
+The reader first produces a label for an extreme bar. A routing policy can retain the answer, invoke a second reader or request review. For a fixed panel with both reader outputs available, a paired replay can evaluate a decision rule only if its routing features were available before the second reader was called. The other reader's correctness is an oracle property that can bound performance but cannot be an input to the router.
+
+\subsection{The decision threshold under a call price}
+
+Let $A$ be the event that OCR is correct, $B$ the event that the second reader is correct and $X$ information observed before routing. If a correct answer is worth one and a call costs $c$, the incremental benefit is
+
+\mathline{d(X)=P(B\cap A^c\mid X)-P(A\cap B^c\mid X)-c.}
+
+The expression follows by subtracting the two correctness indicators. Both success and joint failure contribute zero to their difference. For equal per-call costs and a hard limit of $k$, order the positive gains and take at most the first $k$. Exchanging a selected item with a larger excluded gain proves optimality for additive question utility. A joint chart reward couples the two decisions and can invalidate that rule.
+
+\subsection{An exact decomposition of the corrected cohort}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.16185\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.16185\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.16185\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.16185\dimexpr\linewidth-36pt\relax}>{\raggedright\arraybackslash}p{0.35261\dimexpr\linewidth-36pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} OCR & \bfseries\color{Teal} Hybrid & \bfseries\color{Teal} Direct & \bfseries\color{Teal} Questions & \bfseries\color{Teal} Interpretation \\
+\midrule
+Right & Right & Right & 167 & Agreement \\
+Wrong & Right & Right & 14 & Blank route repaired \\
+Wrong & Wrong & Right & 6 & Uncalled opportunity \\
+Right & Right & Wrong & 5 & Replacement would lose \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+These four disjoint patterns exhaust the 192 scored questions. An oracle choosing either reader after seeing correctness would get all 192. The hybrid obtains 186 with 14 calls. Always calling spends 178 more calls to gain six and lose five, for a net of one. A per-question gain of $1/178$ per extra call is a marginal comparison between two fixed policies. It is not a conditional success probability for arbitrary additional calls.
+
+\section{Results for the specified comparison}
 
 \begingroup 
 
@@ -100,7 +136,49 @@ The additional model calls under the direct reader yield one more correct answer
 
 \endgroup
 
-\chaptertitle{03\quad ANALYSIS}{When a model call pays for an extra chart answer}
+
+
+\section{When two questions share the utility}
+
+On the corrected test split, OCR gets 104 of 118 questions right, the hybrid 116 and the direct reader 114. On validation the counts are 68, 70 and 73 of 74. The hybrid routes 12 test and two validation questions. Direct reading therefore improves three validation answers relative to the hybrid while losing two on test. The pooled one-answer gain conceals a change in sign.
+
+At chart level, 89 are fully correct under both hybrid and direct reading, three only under the hybrid and three only under direct reading. One chart is incomplete under both. Equal totals of 92 therefore include six substitutions. Even choosing one entire reader per chart after the fact could cover only 95 of 96. A per-question oracle could combine their complementary answers on the remaining chart. This distinguishes reading quality from the granularity of the routing decision.
+
+\subsection{Independent study of publisher reader variants}
+
+\par\begingroup\sffamily\footnotesize\setlength{\parskip}{0pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.21\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.12\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.12\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.11\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.11\dimexpr\linewidth-54pt\relax}>{\raggedright\arraybackslash}p{0.11\dimexpr\linewidth-54pt\relax}@{}}
+\toprule
+\bfseries\color{Teal} Arm & \bfseries\color{Teal} Role & \bfseries\color{Teal} Charts & \bfseries\color{Teal} Before & \bfseries\color{Teal} After & \bfseries\color{Teal} Fixes & \bfseries\color{Teal} Losses \\
+\midrule
+asymmetric-25 & development & 32 & 48 & 48 & 0 & 0 \\
+asymmetric-25 & held dev & 11 & 18 & 18 & 0 & 0 \\
+bounded-25 & development & 32 & 48 & 48 & 0 & 0 \\
+bounded-25 & held dev & 11 & 18 & 18 & 0 & 0 \\
+fixed-25 & development & 32 & 48 & 48 & 0 & 0 \\
+fixed-25 & held dev & 11 & 18 & 18 & 0 & 0 \\
+fixed-50 & development & 32 & 48 & 48 & 0 & 0 \\
+fixed-50 & held dev & 11 & 18 & 18 & 0 & 0 \\
+geometry-25 & development & 32 & 48 & 48 & 0 & 0 \\
+geometry-25 & held dev & 11 & 18 & 18 & 0 & 0 \\
+reread-25 & development & 32 & 48 & 48 & 1 & 0 \\
+reread-25 & held dev & 11 & 18 & 18 & 0 & 0 \\
+shrink-25 & development & 32 & 48 & 42 & 0 & 5 \\
+shrink-25 & held dev & 11 & 18 & 13 & 0 & 2 \\
+signed-25 & development & 32 & 48 & 48 & 0 & 0 \\
+signed-25 & held dev & 11 & 18 & 18 & 0 & 0 \\
+\bottomrule
+\end{tabular}\par\endgroup
+
+Before and after count correct questions. Fixes and losses count transitions in joint chart success. Development contains 32 charts and held development 11. Each of the eight arms reuses those charts. The 144 group records consequently do not constitute 144 independent evaluations. The reread variant gains one joint success on development without increasing total correct questions, illustrating a change in concentration of errors. The shrink variant loses 11 correct questions and seven joint successes across the two partitions.
+
+The implementation requires a positive gain, at least one positive held-development gain, a measured cost and absence of a dominating competitor. A rival dominates when it is at least as good in gain and no more expensive with one strict improvement. An arm with the same totals and unknown cost cannot be declared superior merely because its score ties.
+
+\subsection{Retention outside the routing comparison}
+
+The independent four-choice roster contains 118 corrected question identities. The native result and the set of repeated fits are evaluated against that roster, with 113 correct versus the historical 117 of 120. Repeated evaluation of one roster measures fit sensitivity. It cannot turn 118 fixed questions into a larger independent test. A valid retention audit must keep item ID, task and image identity together before comparing the predictions.
+
+\section{When a model call pays for an extra chart answer}
 
 Assign a unit value to each correct answer and cost $c\ge0$ per model call. Ignore fixed costs common to all methods. For decisions based on complete charts, replace the answer count by the number of charts with both responses correct.
 
@@ -130,33 +208,27 @@ Among the three recorded policies, the hybrid maximizes answer value for prices 
 
 These prices are in correct-answer equivalents. They do not measure time, token lengths or batch overhead. A different policy that recognized nonblank transcription errors could improve the frontier, but selecting it on these six errors would consume the panel.
 
-\chaptertitle{04\quad VERIFICATION}{Recovering the paired information}
+
+
+\section{Reproducing the comparison}
 
 \kicker{Audit unit\quad four-bar chart}
 
 Match maximum and minimum labels to the physical axes, then recover calls from the routing log. Check whether the direct reader is correct on each remaining hybrid miss. Evaluate any proposed nonblank trigger on new charts and preserve both correctness indicators during resampling.
 
-\sub{Statistical considerations}
-
-For two binary outcomes measured on the same eligible units, let $g$ count changes from failure to success and $l$ changes from success to failure. Define $D_i$ as candidate success minus reference success. Under independent pairs the sample mean and its estimated variance are
-
-\mathline{\bar D=\frac{g-l}{n},\qquad \widehat{\operatorname{Var}}(\bar D)=\frac{g+l-n\bar D^2}{n(n-1)}\quad(n>1).}
-
-Each discordance contributes one squared difference and each agreement contributes zero. Centering these squares and dividing by the sample degrees of freedom gives the variance formula. Marginal success totals recover the numerator of the mean, but generally leave $g+l$ unknown.
-
-Retain tied failures in the denominator. When records share an underlying source, sum paired changes within that source before assessing uncertainty. An exact sign comparison assumes independent orientations under its null. A test on a selected subset answers a narrower question than a comparison across all scheduled cases.
-
 \sub{Replay}
 
 Run {\small\texttt{./\allowbreak{}g3 scorecards}}. Group by cohort and chart ID before requiring both answers. Verify calls and paired changes from the archived rows. The four-choice retention panel is a separate evaluation. Its 20 repeated fits cannot be counted as independent chart samples.
 
-\chaptertitle{05\quad SOURCES}{Evidence and references}
 
-\sub{vlm-forge-relation-public}
 
-{\small\sffamily\color{Muted}The repository links below identify the evidence revision. The additional calculations on pages 2 and 3 use the stated inputs and assumptions.\par}
+\section{Study records and references}
+
+\subsection{Source files at the evidence revision}
 
 \begingroup\small\raggedright
+
+
 
 \entry{R1}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/README.md}{Project documentation}}
 
@@ -168,13 +240,29 @@ Run {\small\texttt{./\allowbreak{}g3 scorecards}}. Group by cohort and chart ID 
 
 \entry{R5}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/results/reference_v2/font_permutations.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}font\_\allowbreak{}permutations.csv}}
 
+
+
+\entry{E1}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/results/reference_v2/retention_by_fit.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}retention\_\allowbreak{}by\_\allowbreak{}fit.csv}}
+
+\entry{E2}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/results/reference_v2/reader_family_scores.csv}{results/\allowbreak{}reference\_\allowbreak{}v2/\allowbreak{}reader\_\allowbreak{}family\_\allowbreak{}scores.csv}}
+
+\entry{E3}{\href{https://github.com/ReviveCoding/vlm-forge-relation-public/blob/a8dc8c73cb9c3b4062b1b63846c28cb41ee6a4e8/scripts/study/retention.py}{scripts/\allowbreak{}study/\allowbreak{}retention.py}}
+
 \endgroup
 
-\sub{Methods and data}
+\subsection{Methods and data}
+
+
 
 ChartQA [M1] provides the chart setting. A rejection decision [M2] trades the cost of a model call against retained errors. Selective prediction [M3] motivates reporting the number routed along with the resulting answer accuracy.
 
+
+
+\textsf{\color{Teal}[S1]} The expected gain of a call depends on both possible improvements and regressions at the current state.
+
 \begingroup\small\raggedright
+
+
 
 \entry{M1}{\href{https://arxiv.org/abs/2203.10244}{Ahmed Masry et al. (2022). ChartQA: A Benchmark for Question Answering about Charts with Visual and Logical Reasoning. arXiv 2203.10244.}}
 
@@ -184,9 +272,15 @@ ChartQA [M1] provides the chart setting. A rejection decision [M2] trades the co
 
 \entry{M4}{\href{https://doi.org/10.1007/BF02295996}{Q. McNemar (1947). Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages. Psychometrika. 10.1007/BF02295996}}
 
+
+
+\entry{S1}{\href{https://www.ijcai.org/Proceedings/01/Papers/133.pdf}{Charles Elkan (2001). The foundations of cost-sensitive learning. IJCAI, 973-978.}}
+
 \endgroup
 
-\vfill\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+\medskip\textcolor{Teal}{\rule{\linewidth}{.5pt}}
+
+
 
 {\small\sffamily\href{https://github.com/ReviveCoding/vlm-forge-relation-public}{ReviveCoding / vlm-forge-relation-public}\par}
 
