@@ -1,8 +1,10 @@
 # VLM-Forge-Relation
 
+This edition [compares eight OCR variants](RESULTS_INDEX.md#registered-reader-comparison) on 43 previously examined publisher charts. On the 11-chart development holdout, `signed-25` and the publisher-font reader each answered both questions correctly on eight charts. The study retained the publisher-font reader.
+
 A chart reader has to find an extreme bar and bind its position to the printed category. Getting the bar right can still produce the wrong answer. This repository evaluates those two decisions separately, tests when a blank OCR answer warrants a vision-language model call, and measures how four-category assignment changes paired accuracy.
 
-This edition [compares eight OCR variants](RESULTS_INDEX.md) on 43 previously examined publisher charts. On the 11-chart development holdout, `signed-25` and the publisher-font reader each answered both questions correctly on eight charts. The study retained the publisher-font reader. The [companion scorecards](https://github.com/ReviveCoding/vlm-forge-relation/blob/1845fc3a84910b11c0bdd406ce1db26770d4f80e/RESULTS_INDEX.md#L10) cover the earlier chart comparisons.
+The [companion scorecards](https://github.com/ReviveCoding/vlm-forge-relation/blob/1845fc3a84910b11c0bdd406ce1db26770d4f80e/RESULTS_INDEX.md#L10) document the shared ChartQA comparisons below.
 
 ## Results
 
